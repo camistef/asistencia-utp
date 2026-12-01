@@ -1,0 +1,127 @@
+<%#
+  Resumen general con gráficas. Recibe:
+    est      -> resultado de services/estadisticas.resumenGeneral()
+    esAdmin  -> true en el panel del administrador
+%>
+<%
+  const g = est.global;
+  const hayDatos = g.sesiones > 0;
+  const mejor = est.porGrupo[0];
+  const peor = est.porGrupo[est.porGrupo.length - 1];
+  const etiquetaGrupo = esAdmin ? 'grupo' : 'clase';
+  const bajoMeta = g.porcentaje < est.umbral;
+  // Anillo de asistencia global (SVG): circunferencia de r=42
+  const circ = 2 * Math.PI * 42;
+  const relleno = (Math.min(g.porcentaje, 100) / 100) * circ;
+  const fmt = (n) => Number(n).toLocaleString('es-MX');
+%>
+<section class="resumen" aria-labelledby="titulo-resumen">
+  <div class="resumen-cabecera">
+    <h2 id="titulo-resumen">Resumen general</h2>
+    <% if (hayDatos) { %>
+      <p class="resumen-texto">
+        En <strong><%= fmt(g.sesiones) %> sesiones</strong> de clase ya cerradas
+        <%= esAdmin ? 'registradas en el sistema' : 'que has impartido' %>, la asistencia promedio es de
+        <strong><%= g.porcentaje %>%</strong>
+        (<%= fmt(g.asistencias) %> de <%= fmt(g.esperados) %> registros esperados).
+        <% if (est.porGrupo.length > 1) { %>
+          <%= esAdmin ? 'El grupo' : 'La clase' %> con mejor asistencia es <strong><%= mejor.nombre %></strong> (<%= mejor.porcentaje %>%)
+          y el más bajo es <strong><%= peor.nombre %></strong> (<%= peor.porcentaje %>%).
+        <% } %>
+        <% if (g.enRiesgo) { %>
+          Hay <strong><%= g.enRiesgo %> <%= g.enRiesgo === 1 ? 'alumno' : 'alumnos' %></strong> por debajo del <%= est.umbral %>% de asistencia.
+        <% } else { %>
+          Todos los alumnos están en o por encima del <%= est.umbral %>% de asistencia.
+        <% } %>
+      </p>
+    <% } else { %>
+      <p class="resumen-texto">Todavía no hay sesiones de clase cerradas. Las gráficas aparecerán cuando
+        <%= esAdmin ? 'los docentes abran sus primeras sesiones' : 'abras tu primera sesión' %> y se registren asistencias.</p>
+    <% } %>
+  </div>
+
+  <% if (hayDatos) { %>
+  <div class="kpis">
+    <div class="kpi kpi-anillo">
+      <svg class="anillo" viewBox="0 0 100 100" role="img" aria-label="Asistencia global <%= g.porcentaje %> por ciento">
+        <circle class="anillo-fondo" cx="50" cy="50" r="42"></circle>
+        <circle class="anillo-valor <%= bajoMeta ? 'bajo' : '' %>" cx="50" cy="50" r="42"
+                stroke-dasharray="<%= relleno.toFixed(1) %> <%= circ.toFixed(1) %>"></circle>
+      </svg>
+      <div class="kpi-texto">
+        <strong><%= g.porcentaje %>%</strong>
+        <span>Asistencia global</span>
+        <small class="<%= bajoMeta ? 'texto-error' : 'texto-ok' %>">
+          <%= bajoMeta ? '▼ Por debajo de la meta del ' + est.umbral + '%' : '▲ Cumple la meta del ' + est.umbral + '%' %>
+        </small>
+      </div>
+    </div>
+    <div class="kpi"><strong><%= fmt(g.sesiones) %></strong><span>Sesiones cerradas</span></div>
+    <div class="kpi"><strong><%= fmt(g.asistencias) %></strong><span>Asistencias registradas</span></div>
+    <div class="kpi"><strong><%= fmt(g.faltas) %></strong><span>Faltas</span></div>
+    <div class="kpi <%= g.enRiesgo ? 'kpi-alerta' : '' %>"><strong><%= g.enRiesgo %></strong><span>Alumnos en riesgo (&lt; <%= est.umbral %>%)</span></div>
+  </div>
+
+  <div class="graficas">
+    <figure class="grafica grafica-ancha">
+      <figcaption>
+        <h3>Asistencia por día</h3>
+        <p>Porcentaje de alumnos presentes · últimos <%= est.porDia.length %> días con clase · la línea dorada marca la meta del <%= est.umbral %>%</p>
+      </figcaption>
+      <div class="lienzo" id="grafica-dia" role="img" aria-label="Gráfica de línea del porcentaje de asistencia por día"></div>
+      <details class="datos-tabla">
+        <summary>Ver datos en tabla</summary>
+        <div class="tabla-contenedor"><table class="tabla tabla-compacta">
+          <thead><tr><th>Fecha</th><th class="num">Sesiones</th><th class="num">Presentes</th><th class="num">Esperados</th><th class="num">%</th></tr></thead>
+          <tbody>
+          <% est.porDia.forEach(d => { %>
+            <tr><td><%= d.fecha %></td><td class="num"><%= d.sesiones %></td><td class="num"><%= d.presentes %></td><td class="num"><%= d.esperados %></td><td class="num"><%= d.porcentaje %>%</td></tr>
+          <% }) %>
+          </tbody>
+        </table></div>
+      </details>
+    </figure>
+
+    <figure class="grafica">
+      <figcaption>
+        <h3>Asistencia por <%= etiquetaGrupo %></h3>
+        <p>Ordenado de mayor a menor · meta <%= est.umbral %>%</p>
+      </figcaption>
+      <div class="lienzo" id="grafica-grupo"></div>
+    </figure>
+
+    <figure class="grafica">
+      <figcaption>
+        <h3>¿Cómo se registró la asistencia?</h3>
+        <p>Lectura con tarjeta contra captura manual de matrícula</p>
+      </figcaption>
+      <div class="lienzo" id="grafica-metodo"></div>
+    </figure>
+
+    <figure class="grafica grafica-ancha">
+      <figcaption>
+        <h3>Alumnos que requieren atención</h3>
+        <p>Los <%= est.riesgo.length || '' %> alumnos con menor asistencia, por debajo del <%= est.umbral %>%</p>
+      </figcaption>
+      <% if (!est.riesgo.length) { %>
+        <p class="nota">Ningún alumno está por debajo de la meta. ¡Buen trabajo!</p>
+      <% } else { %>
+        <ul class="lista-riesgo">
+          <% est.riesgo.forEach(a => { %>
+            <li>
+              <div class="riesgo-nombre"><strong><%= a.nombre %></strong><span class="mono"><%= a.matricula %></span> · <%= a.grupo %></div>
+              <div class="riesgo-barra"><span class="barra-pct bajo"><span style="width: <%= a.porcentaje %>%"></span></span></div>
+              <div class="riesgo-valor"><span class="pastilla pastilla-error">▼ <%= a.porcentaje %>%</span>
+                <small><%= a.asistencias %> de <%= a.sesiones %></small></div>
+            </li>
+          <% }) %>
+        </ul>
+        <a class="btn btn-sm" href="/consulta">Ver consulta completa →</a>
+      <% } %>
+    </figure>
+  </div>
+
+  <script type="application/json" id="datos-graficas"><%- JSON.stringify({ umbral: est.umbral, porDia: est.porDia, porGrupo: est.porGrupo, metodo: est.metodo }).replace(/</g, '\\u003c') %></script>
+  <script src="/js/graficas.js"></script>
+  <% } %>
+</section>
