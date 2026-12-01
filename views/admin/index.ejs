@@ -2,6 +2,9 @@
 
 <h1>Panel del administrador</h1>
 
+<%- include('../partials/resumen', { est, esAdmin: true }) %>
+
+<h2 class="seccion-titulo">Catálogo del sistema</h2>
 <section class="metricas">
   <a class="metrica" href="/admin/alumnos"><strong><%= conteos.alumnos %></strong><span>Alumnos activos</span></a>
   <a class="metrica" href="/admin/grupos"><strong><%= conteos.grupos %></strong><span>Grupos</span></a>

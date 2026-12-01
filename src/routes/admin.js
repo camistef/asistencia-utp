@@ -11,6 +11,7 @@ const { texto, idValido, revisar } = require('../utils/validar');
 const { mensajeErrorBD } = require('../utils/errores-bd');
 const { requiereRol } = require('../middlewares/auth');
 const { flash } = require('../middlewares/locals');
+const { resumenGeneral } = require('../services/estadisticas');
 
 const router = express.Router();
 router.use(requiereRol('admin'));
@@ -45,7 +46,8 @@ router.get('/', ah(async (req, res) => {
       (SELECT COUNT(*) FROM sesiones WHERE estado = 'abierta')     AS abiertas,
       (SELECT COUNT(*) FROM asistencias WHERE DATE(fecha_hora) = CURDATE()) AS hoy
   `);
-  res.render('admin/index', { titulo: 'Panel del administrador', conteos });
+  const est = await resumenGeneral(req.session.usuario);
+  res.render('admin/index', { titulo: 'Panel del administrador', conteos, est });
 }));
 
 // =====================================================================

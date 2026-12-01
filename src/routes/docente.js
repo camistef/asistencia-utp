@@ -9,6 +9,7 @@ const { idValido } = require('../utils/validar');
 const { requiereRol } = require('../middlewares/auth');
 const { flash } = require('../middlewares/locals');
 const asistencia = require('../services/asistencia');
+const { resumenGeneral } = require('../services/estadisticas');
 
 const router = express.Router();
 router.use(requiereRol('docente'));
@@ -58,7 +59,8 @@ router.get('/', ah(async (req, res) => {
     [docenteId]
   );
 
-  res.render('docente/index', { titulo: 'Panel del docente', asignaciones, abierta, recientes });
+  const est = await resumenGeneral(req.session.usuario);
+  res.render('docente/index', { titulo: 'Panel del docente', asignaciones, abierta, recientes, est });
 }));
 
 // ---------- Abrir sesión de clase ----------

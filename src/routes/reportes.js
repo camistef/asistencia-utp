@@ -38,7 +38,7 @@ router.get('/pdf', ah(async (req, res) => {
   doc.pipe(res);
 
   // Encabezado
-  doc.fontSize(16).font('Helvetica-Bold').fillColor('#1e3a5f').text('Asistencia UTP');
+  doc.fontSize(16).font('Helvetica-Bold').fillColor('#0b2545').text('Asistencia UTP');
   doc.fontSize(11).font('Helvetica').fillColor('#333')
     .text('Reporte de asistencia - Universidad Tecnológica de Parras');
   doc.moveDown(0.3);
@@ -67,7 +67,7 @@ router.get('/pdf', ah(async (req, res) => {
   const dibujarEncabezado = () => {
     let x = x0;
     const y = doc.y;
-    doc.rect(x0, y - 3, columnas.reduce((t, c) => t + c.ancho, 0), altoFila).fill('#1e3a5f');
+    doc.rect(x0, y - 3, columnas.reduce((t, c) => t + c.ancho, 0), altoFila).fill('#0b2545');
     doc.fillColor('#fff').font('Helvetica-Bold').fontSize(8.5);
     columnas.forEach((c) => {
       doc.text(c.titulo, x + 3, y, { width: c.ancho - 6, align: c.alinear || 'left' });
@@ -123,7 +123,7 @@ router.get('/excel', ah(async (req, res) => {
   const estiloEncabezado = (hoja) => {
     const fila = hoja.getRow(3);
     fila.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    fila.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+    fila.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B2545' } };
     hoja.views = [{ state: 'frozen', ySplit: 3 }]; // fija el encabezado al desplazarse
   };
 
