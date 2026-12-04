@@ -156,6 +156,62 @@ Solo acerca o pasa tu tarjeta por el lector cuando el docente haya abierto la cl
 - Las sesiones de Express se guardan en memoria: si reinicias el servidor, hay que volver a iniciar sesión.
   Para un proyecto escolar es suficiente; en producción se usaría un almacén persistente.
 
+## Cómo funciona por dentro
+
+El servidor (Express) arma las páginas con EJS y el navegador solo las muestra. Cada petición pasa por estas capas:
+
+```
+Navegador (EJS + CSS + JS)
+      │  formularios y fetch
+      ▼
+app.js ──► middlewares ──► routes ──► services ──► MySQL
+           (sesión, rol)   (URLs)     (lógica)     (8 tablas)
+```
+
+| Archivo | Qué hace |
+|---|---|
+| `src/middlewares/auth.js` | `requiereLogin` y `requiereRol('admin')` bloquean la página si no hay sesión o no es tu rol |
+| `src/services/asistencia.js` | Registra la asistencia (función `registrar`) |
+| `src/services/consulta.js` | Filtros y porcentajes de asistencia |
+| `src/services/estadisticas.js` | Datos del resumen y las gráficas |
+| `src/utils/validar.js` | Expresiones regulares para matrícula, tarjeta, usuario, grupo y clave |
+| `public/js/registro.js` | Captura del lector, envío con `fetch`, colores y sonido |
+| `public/js/graficas.js` | Gráficas en SVG dibujadas a mano |
+
+### Base de datos
+
+Tablas: `usuarios`, `alumnos`, `grupos`, `materias`, `alumno_grupo`, `asignaciones`, `sesiones` y `asistencias`
+(detalle en el [diccionario de datos](docs/diccionario-datos.md)).
+
+- `alumnos` guarda la `matricula` y el `id_tarjeta` (UID de la tarjeta NFC).
+- `sesiones` es cada clase que abre un docente; su estado es `abierta` o `cerrada`.
+- `asistencias` tiene la restricción **UNIQUE (alumno, sesión)**: la propia base de datos impide los duplicados.
+
+### Flujo de una lectura de tarjeta
+
+En el navegador (`public/js/registro.js`):
+
+1. El campo `#codigo` siempre recupera el foco, así el UID que "teclea" el lector cae ahí.
+2. El lector termina con Enter, lo que dispara el `submit` del formulario.
+3. Se envía `{ codigo, metodo }` con `fetch` a `POST /docente/sesiones/:id/asistencias`.
+4. Según la respuesta se pinta el panel (verde, amarillo o rojo) y suena un pitido con la Web Audio API.
+
+En el servidor (`registrar()` en `src/services/asistencia.js`):
+
+1. Verifica que la sesión exista, sea del docente y esté abierta.
+2. Valida el código con la regla de `validar.js`.
+3. En una sola consulta con `LEFT JOIN` busca al alumno por tarjeta o matrícula y sabe si pertenece al grupo.
+4. Hace el `INSERT` con la hora `NOW()` de MySQL. Si MySQL responde `ER_DUP_ENTRY`, es un duplicado y se avisa
+   con la hora del primer registro.
+5. Devuelve un `tipo` (`exito`, `duplicado`, `no_registrada`, `no_grupo`, `sesion_cerrada`, `error`) con el que
+   el navegador elige color y sonido. También mide su tiempo (`process.hrtime`) como evidencia de RNF-1 (< 2 s).
+
+### Reportes y gráficas
+
+- **PDF** con `pdfkit` y **Excel** con `exceljs` (`src/routes/reportes.js`).
+- Las gráficas se dibujan en SVG sin librerías externas, así funcionan sin internet en el aula.
+- Colores institucionales (azul marino `#0b2545` y dorado `#c9a227`) con efecto glassmorphism en `public/css/styles.css`.
+
 ## Seguridad aplicada
 
 - Consultas parametrizadas (`?`) en todo el código, contra inyección SQL.

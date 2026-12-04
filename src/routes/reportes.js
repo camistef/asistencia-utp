@@ -12,7 +12,10 @@ const router = express.Router();
 
 /** Nombre de archivo con fecha: asistencia_2026-11-26.pdf */
 function nombreArchivo(ext) {
-  const hoy = new Date().toISOString().slice(0, 10);
+  // Fecha local (no UTC): con toISOString() después de las 18:00 en México salía la fecha del día siguiente
+  const d = new Date();
+  const dos = (n) => String(n).padStart(2, '0');
+  const hoy = `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
   return `asistencia_${hoy}.${ext}`;
 }
 
